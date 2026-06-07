@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Daily Spark — Motivation Feed</title>
+<style>
+  :root {
+    --card-bg: rgba(255, 255, 255, 0.92);
+    --text: #1f2333;
+    --muted: #6b7188;
+    --ai: #6d5dfc;
+    --classic: #c0883b;
+    --modern: #2ca58d;
+    --star-on: #ffb23e;
+    --star-off: #d7d9e3;
+    --shadow: 0 10px 30px rgba(30, 30, 70, 0.18);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body { height: 100%; }
+
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    color: var(--text);
+    min-height: 100%;
+    background: linear-gradient(-45deg, #c3a8ff, #9bb8ff, #a7f0e2, #ffd3a5, #d5b8ff);
+    background-size: 400% 400%;
+    animation: drift 26s ease infinite;
+  }
+
+  @keyframes drift {
+    0%   { background-position: 0% 50%; }
+    50%  { background-position: 100% 50%; }
+    100% { background-position: 0% 50%; }
+  }
+
+  /* ---------- Header ---------- */
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    backdrop-filter: blur(12px);
+    background: rgba(255, 255, 255, 0.55);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.4);
+    padding: 16px 22px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+
+  .brand {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+  }
+  .brand h1 {
+    font-size: 1.5rem;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+  }
+  .brand .tag {
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+
+  .stats { display: flex; gap: 10px; align-items: center; }
+
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(255, 255, 255, 0.85);
+    border-radius: 999px;
+    padding: 8px 14px;
+    font-weight: 700;
+    font-size: 0.95rem;
+    box-shadow: 0 4px 12px rgba(40, 40, 90, 0.12);
+  }
+  .pill .num { font-size: 1.05rem; }
+  .pill small { font-weight: 500; color: var(--muted); }
+
+  /* ---------- Feed ---------- */
+  main {
+    max-width: 640px;
+    margin: 0 auto;
+    padding: 28px 18px 80px;
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+  }
+
+  .card {
+    background: var(--card-bg);
+    border-radius: 20px;
+    padding: 26px 26px 20px;
+    box-shadow: var(--shadow);
+    /* Base state is visible; the animation only adds an entrance. This way a card
+       is never stuck invisible if animations don't run. */
+    opacity: 1;
+    animation: rise 0.6s ease forwards;
+  }
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(18px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    body { animation: none; }
+    .card { animation: none; }
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    padding: 5px 11px;
+    border-radius: 999px;
+    color: #fff;
+    margin-bottom: 16px;
+  }
+  .badge.ai      { background: var(--ai); }
+  .badge.classic { background: var(--classic); }
+  .badge.modern  { background: var(--modern); }
+
+  .quote {
+    font-size: 1.35rem;
+    line-height: 1.5;
+    font-weight: 600;
+    letter-spacing: -0.2px;
+  }
+
+  .author {
+    margin-top: 14px;
+    font-size: 0.95rem;
+    color: var(--muted);
+    font-style: italic;
+  }
+
+  .card-footer {
+    margin-top: 18px;
+    padding-top: 14px;
+    border-top: 1px solid rgba(120, 120, 150, 0.14);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .rate-label { font-size: 0.82rem; color: var(--muted); }
+
+  .stars { display: inline-flex; gap: 3px; }
+  .star {
+    font-size: 1.5rem;
+    line-height: 1;
+    color: var(--star-off);
+    cursor: pointer;
+    transition: transform 0.1s ease, color 0.1s ease;
+    user-select: none;
+  }
+  .star:hover { transform: scale(1.18); }
+  .star.on { color: var(--star-on); }
+
+  .rated-note {
+    font-size: 0.8rem;
+    color: var(--modern);
+    font-weight: 600;
+    min-height: 1em;
+  }
+
+  /* ---------- Loader / sentinel ---------- */
+  #sentinel { height: 1px; }
+  .loader {
+    text-align: center;
+    color: rgba(40, 40, 80, 0.6);
+    font-weight: 600;
+    padding: 6px 0 10px;
+  }
+  .loader .dots::after {
+    content: "";
+    animation: dots 1.2s steps(4, end) infinite;
+  }
+  @keyframes dots {
+    0% { content: ""; } 25% { content: "."; }
+    50% { content: ".."; } 75% { content: "..."; }
+  }
+
+  @media (max-width: 480px) {
+    .quote { font-size: 1.18rem; }
+    .brand h1 { font-size: 1.25rem; }
+    .brand .tag { display: none; }
+  }
+</style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>✨ Daily Spark</h1>
+      <span class="tag">scroll for endless motivation</span>
+    </div>
+    <div class="stats">
+      <span class="pill" title="Days in a row you've engaged with motivation">
+        🔥 <span class="num" id="streakNum">0</span> <small>day streak</small>
+      </span>
+      <span class="pill" title="Motivations you've rated">
+        ⭐ <span class="num" id="ratedNum">0</span> <small>rated</small>
+      </span>
+    </div>
+  </header>
+
+  <main id="feed"></main>
+  <div class="loader">Loading more motivation<span class="dots"></span></div>
+  <div id="sentinel"></div>
+
+<script>
+/* ============================================================
+   Daily Spark — single-file motivation feed
+   ============================================================ */
+
+/* ---------- 1. Data: famous quotes (classic = long ago, modern = now) ---------- */
+const FAMOUS_QUOTES = [
+  // --- Classic ---
+  { text: "You have power over your mind — not outside events. Realize this, and you will find strength.", author: "Marcus Aurelius", era: "classic" },
+  { text: "It does not matter how slowly you go as long as you do not stop.", author: "Confucius", era: "classic" },
+  { text: "We suffer more often in imagination than in reality.", author: "Seneca", era: "classic" },
+  { text: "The journey of a thousand miles begins with a single step.", author: "Lao Tzu", era: "classic" },
+  { text: "He who has a why to live can bear almost any how.", author: "Friedrich Nietzsche", era: "classic" },
+  { text: "Knowing yourself is the beginning of all wisdom.", author: "Aristotle", era: "classic" },
+  { text: "Whether you think you can, or you think you can't — you're right.", author: "Henry Ford", era: "classic" },
+  { text: "Our greatest glory is not in never falling, but in rising every time we fall.", author: "Confucius", era: "classic" },
+  { text: "The best way to find yourself is to lose yourself in the service of others.", author: "Mahatma Gandhi", era: "classic" },
+  { text: "I have not failed. I've just found 10,000 ways that won't work.", author: "Thomas Edison", era: "classic" },
+  { text: "Do not wait to strike till the iron is hot; but make it hot by striking.", author: "William Butler Yeats", era: "classic" },
+  { text: "What lies behind us and what lies before us are tiny matters compared to what lies within us.", author: "Ralph Waldo Emerson", era: "classic" },
+  { text: "Tell me and I forget. Teach me and I remember. Involve me and I learn.", author: "Benjamin Franklin", era: "classic" },
+  { text: "Success is not final, failure is not fatal: it is the courage to continue that counts.", author: "Winston Churchill", era: "classic" },
+  { text: "The only thing we have to fear is fear itself.", author: "Franklin D. Roosevelt", era: "classic" },
+  { text: "In the middle of difficulty lies opportunity.", author: "Albert Einstein", era: "classic" },
+  { text: "A person who never made a mistake never tried anything new.", author: "Albert Einstein", era: "classic" },
+  { text: "It always seems impossible until it's done.", author: "Nelson Mandela", era: "classic" },
+  { text: "Believe you can and you're halfway there.", author: "Theodore Roosevelt", era: "classic" },
+  { text: "Fall seven times, stand up eight.", author: "Japanese Proverb", era: "classic" },
+
+  // --- Modern ---
+  { text: "Your time is limited, so don't waste it living someone else's life.", author: "Steve Jobs", era: "modern" },
+  { text: "The future belongs to those who believe in the beauty of their dreams.", author: "Eleanor Roosevelt", era: "modern" },
+  { text: "You become what you believe.", author: "Oprah Winfrey", era: "modern" },
+  { text: "When they go low, we go high.", author: "Michelle Obama", era: "modern" },
+  { text: "If you can't fly then run, if you can't run then walk, but whatever you do, keep moving forward.", author: "Martin Luther King Jr.", era: "modern" },
+  { text: "Success is liking yourself, liking what you do, and liking how you do it.", author: "Maya Angelou", era: "modern" },
+  { text: "It's not whether you get knocked down, it's whether you get up.", author: "Vince Lombardi", era: "modern" },
+  { text: "The biggest risk is not taking any risk.", author: "Mark Zuckerberg", era: "modern" },
+  { text: "If you really want to do something, you'll find a way. If you don't, you'll find an excuse.", author: "Jim Rohn", era: "modern" },
+  { text: "Don't watch the clock; do what it does. Keep going.", author: "Sam Levenson", era: "modern" },
+  { text: "I never dreamed about success. I worked for it.", author: "Estée Lauder", era: "modern" },
+  { text: "Hard work beats talent when talent doesn't work hard.", author: "Tim Notke", era: "modern" },
+  { text: "Everything you've ever wanted is on the other side of fear.", author: "George Addair", era: "modern" },
+  { text: "Done is better than perfect.", author: "Sheryl Sandberg", era: "modern" },
+  { text: "You miss 100% of the shots you don't take.", author: "Wayne Gretzky", era: "modern" },
+  { text: "The secret of getting ahead is getting started.", author: "Mark Twain", era: "modern" },
+  { text: "Dream big and dare to fail.", author: "Norman Vaughan", era: "modern" },
+  { text: "Act as if what you do makes a difference. It does.", author: "William James", era: "modern" },
+  { text: "Push yourself, because no one else is going to do it for you.", author: "Unknown", era: "modern" },
+  { text: "Great things never came from comfort zones.", author: "Roy T. Bennett", era: "modern" },
+];
+
+/* ---------- 2. AI Coach: compose original motivation from word banks ---------- */
+const AI_OPENERS = [
+  "Today is the day to", "Right now, choose to", "Quietly but firmly,",
+  "Before doubt speaks,", "With every breath,", "Starting this hour,",
+  "No matter the noise,", "When it feels heavy,", "One step at a time,",
+  "Even on hard days,", "Trust the process and", "Let your courage",
+];
+const AI_CORES = [
+  "show up for the person you are becoming",
+  "do the small thing you've been avoiding",
+  "treat progress as a promise, not a performance",
+  "let discipline carry you where motivation can't",
+  "turn your fear into fuel and move",
+  "honor the goal you set when you were brave",
+  "build something today that future-you will thank you for",
+  "choose effort over excuses",
+  "plant the seed even if you won't see the bloom yet",
+  "give your best to the next five minutes",
+  "keep the promise you made to yourself",
+  "let action be louder than your hesitation",
+];
+const AI_CLOSERS = [
+  "You are closer than you think.",
+  "Momentum loves a beginning.",
+  "Consistency is your quiet superpower.",
+  "Small steps still cross great distances.",
+  "Your future is built in moments like this.",
+  "Growth hides inside the uncomfortable.",
+  "The effort always counts twice.",
+  "Begin, and the path will meet you.",
+  "Tiny wins stack into a changed life.",
+  "Show up — that's already half the victory.",
+];
+
+function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+function generateAiMotivation() {
+  const opener = pick(AI_OPENERS);
+  const core = pick(AI_CORES);
+  const closer = pick(AI_CLOSERS);
+  const text = `${opener} ${core}. ${closer}`;
+  return { text, author: "AI Coach", era: "ai" };
+}
+
+/* ---------- 3. Persistence (localStorage) ---------- */
+const RATINGS_KEY = "dailyspark_ratings";
+const STREAK_KEY = "dailyspark_streak";
+
+function loadRatings() {
+  try { return JSON.parse(localStorage.getItem(RATINGS_KEY)) || {}; }
+  catch { return {}; }
+}
+function saveRatings(r) {
+  // Wrapped so a blocked localStorage (private mode, some file:// setups) can't
+  // throw and interrupt the rating click — the in-memory `ratings` still works.
+  try { localStorage.setItem(RATINGS_KEY, JSON.stringify(r)); } catch (e) {}
+}
+
+let ratings = loadRatings();
+
+function loadStreak() {
+  try { return JSON.parse(localStorage.getItem(STREAK_KEY)) || { count: 0, lastDay: null }; }
+  catch { return { count: 0, lastDay: null }; }
+}
+function saveStreak(s) {
+  try { localStorage.setItem(STREAK_KEY, JSON.stringify(s)); } catch (e) {}
+}
+
+// In-memory source of truth for the streak. The display always reflects THIS,
+// so even if a write to localStorage is blocked, the badge still updates live
+// within the session (it just won't persist across reloads).
+let streakState = loadStreak();
+
+// Local date key (YYYY-MM-DD) so streaks follow the user's calendar day.
+function todayKey() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+function dayDiff(aKey, bKey) {
+  const a = new Date(aKey + "T00:00:00");
+  const b = new Date(bKey + "T00:00:00");
+  return Math.round((b - a) / 86400000);
+}
+
+// Called the first time the user engages (rates) each day.
+function registerEngagement() {
+  const today = todayKey();
+  if (streakState.lastDay === today) return; // already counted today
+
+  if (streakState.lastDay && dayDiff(streakState.lastDay, today) === 1) {
+    streakState.count += 1;     // consecutive day
+  } else {
+    streakState.count = 1;      // first ever, or a gap reset it
+  }
+  streakState.lastDay = today;
+  saveStreak(streakState);
+  renderStreak();
+}
+
+// On load: if a day (or more) was skipped, the streak is broken → show 0.
+function reconcileStreakOnLoad() {
+  if (streakState.lastDay) {
+    const gap = dayDiff(streakState.lastDay, todayKey());
+    if (gap > 1) { streakState.count = 0; streakState.lastDay = null; saveStreak(streakState); }
+  }
+  renderStreak();
+}
+
+/* ---------- 4. Stats display ---------- */
+const streakNumEl = document.getElementById("streakNum");
+const ratedNumEl = document.getElementById("ratedNum");
+
+function renderStreak() {
+  streakNumEl.textContent = streakState.count;
+}
+function renderRatedCount() {
+  ratedNumEl.textContent = Object.keys(ratings).length;
+}
+
+/* ---------- 5. Build the feed ---------- */
+const feed = document.getElementById("feed");
+let idCounter = 0;
+
+const BADGE_LABEL = { ai: "AI Coach", classic: "Classic Wisdom", modern: "Modern Voice" };
+
+function makeBatch(n) {
+  const items = [];
+  for (let i = 0; i < n; i++) {
+    // ~45% AI-generated, ~55% famous quotes for a lively mix.
+    const item = Math.random() < 0.45 ? generateAiMotivation() : { ...pick(FAMOUS_QUOTES) };
+    item.id = "m" + (idCounter++);
+    items.push(item);
+  }
+  return items;
+}
+
+function renderCard(item) {
+  const card = document.createElement("article");
+  card.className = "card";
+
+  const badge = document.createElement("span");
+  badge.className = "badge " + item.era;
+  badge.textContent = BADGE_LABEL[item.era];
+  card.appendChild(badge);
+
+  const quote = document.createElement("p");
+  quote.className = "quote";
+  quote.textContent = "“" + item.text + "”";
+  card.appendChild(quote);
+
+  const author = document.createElement("p");
+  author.className = "author";
+  author.textContent = "— " + item.author;
+  card.appendChild(author);
+
+  // footer: rating widget
+  const footer = document.createElement("div");
+  footer.className = "card-footer";
+
+  const left = document.createElement("span");
+  left.className = "rate-label";
+  left.textContent = "How motivating is this?";
+  footer.appendChild(left);
+
+  const right = document.createElement("div");
+  right.style.display = "flex";
+  right.style.alignItems = "center";
+  right.style.gap = "10px";
+
+  const note = document.createElement("span");
+  note.className = "rated-note";
+
+  const stars = document.createElement("div");
+  stars.className = "stars";
+  const saved = ratings[item.id] || 0;
+
+  function paint(val) {
+    [...stars.children].forEach((s, idx) => {
+      s.classList.toggle("on", idx < val);
+    });
+  }
+  function setNote(val) {
+    note.textContent = val ? `You rated ${val}/5` : "";
+  }
+
+  for (let v = 1; v <= 5; v++) {
+    const star = document.createElement("span");
+    star.className = "star";
+    star.textContent = "★";
+    star.addEventListener("mouseenter", () => paint(v));
+    star.addEventListener("mouseleave", () => paint(ratings[item.id] || 0));
+    star.addEventListener("click", () => {
+      const firstRatingEver = !ratings[item.id];
+      ratings[item.id] = v;
+      saveRatings(ratings);
+      paint(v);
+      setNote(v);
+      renderRatedCount();
+      registerEngagement(); // rating = "learning" engagement for the streak
+    });
+    stars.appendChild(star);
+  }
+
+  paint(saved);
+  setNote(saved);
+
+  right.appendChild(stars);
+  right.appendChild(note);
+  footer.appendChild(right);
+  card.appendChild(footer);
+
+  return card;
+}
+
+let loading = false;
+function appendBatch(n = 6) {
+  loading = true;
+  const frag = document.createDocumentFragment();
+  makeBatch(n).forEach(item => frag.appendChild(renderCard(item)));
+  feed.appendChild(frag);
+  loading = false;
+  maybeFill(); // keep loading until the page is taller than the viewport
+}
+
+/* ---------- 6. Infinite scroll ----------
+   Two triggers for reliability:
+   (a) IntersectionObserver on a bottom sentinel (efficient, fires on real scroll).
+   (b) A scroll/resize fallback in case the observer doesn't fire (e.g. some
+       embedded renderers, or when content is shorter than the viewport).        */
+const sentinel = document.getElementById("sentinel");
+
+function nearBottom() {
+  return sentinel.getBoundingClientRect().top <= window.innerHeight + 600;
+}
+function maybeLoad() {
+  if (!loading && nearBottom()) appendBatch(6);
+}
+// If the initial content doesn't fill the screen, keep adding so scrolling is possible.
+function maybeFill() {
+  if (!loading && document.body.scrollHeight <= window.innerHeight + 200) appendBatch(6);
+}
+
+const observer = new IntersectionObserver((entries) => {
+  if (entries[0].isIntersecting) maybeLoad();
+}, { rootMargin: "600px" });
+observer.observe(sentinel);
+
+window.addEventListener("scroll", maybeLoad, { passive: true });
+window.addEventListener("resize", () => { maybeLoad(); maybeFill(); }, { passive: true });
+
+/* ---------- 7. Init ---------- */
+reconcileStreakOnLoad();
+renderRatedCount();
+appendBatch(6); // initial load
+</script>
+</body>
+</html>
